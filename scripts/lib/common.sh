@@ -158,7 +158,7 @@ print(c[0].get('github_login') if c else '')" "$CREDENTIAL_NAME"
 
 do_connect() {
   say "GitHub connection for '$CREDENTIAL_NAME'"
-  key_valid || die "no valid virtual key: run scripts/02-key.sh first"
+  key_valid || die "no valid virtual key: run scripts/01-auth.sh first"
   KEY=$(cat "$KEY_FILE")
   login=$(connected)
   if [ -n "$login" ]; then ok "already connected as $login"; return; fi
@@ -180,7 +180,7 @@ do_connect() {
       pending) printf '.' ;;
       slow_down) interval=$((interval + 5)) ;;
       no_copilot_seat) die "this GitHub account has no Copilot seat on $GHE_HOST" ;;
-      *) die "device flow ended with status '$status' - run scripts/03-connect.sh again" ;;
+      *) die "device flow ended with status '$status' - run scripts/01-auth.sh again" ;;
     esac
   done
 }
@@ -201,7 +201,7 @@ print(json.dumps({"model_name":sys.argv[1],"litellm_params":p}))' "$id" "$CREDEN
 
 do_test() {
   say "Testing models (through $LITELLM_URL with the virtual key)"
-  key_valid || die "no valid virtual key: run scripts/02-key.sh first"
+  key_valid || die "no valid virtual key: run scripts/01-auth.sh first"
   KEY=$(cat "$KEY_FILE"); rc=0
   models_list | { while read -r id flags; do
     # chat/completions first, then the Responses API (GPT, Grok... are Responses-only on Copilot)
@@ -224,7 +224,7 @@ do_available() {
   [ -n "$LITELLM_CID" ] && [ -n "$DB_CID" ] || die "gateway containers not found (docker ps): 'available' needs docker access"
   b64=$(docker exec -i "$DB_CID" psql -U litellm -d litellm -At -c \
     "select credential_b64 from \"LiteLLM_UserProviderCredentials\" where credential_name='$(printf '%s' "$CREDENTIAL_NAME" | sed "s/'/''/g")' and user_id='$LITELLM_USER'")
-  [ -n "$b64" ] || die "no GitHub connection stored: run scripts/03-connect.sh first"
+  [ -n "$b64" ] || die "no GitHub connection stored: run scripts/01-auth.sh first"
   # Best effort: relies on LiteLLM internals (tested with LiteLLM latest, Dec 2026)
   docker exec -i -e CRED_B64="$b64" -e CRED_NAME="$CREDENTIAL_NAME" -e LUSER="$LITELLM_USER" "$LITELLM_CID" \
     /app/.venv/bin/python - <<'EOF' 2>&1 | grep -v '^[[:space:]]*$'
@@ -251,7 +251,7 @@ async def main():
 
 asyncio.run(main())
 EOF
-  echo "    (chat models shown in the Copilot model picker; add ids to $MODELS_FILE then scripts/04-models.sh)"
+  echo "    (chat models shown in the Copilot model picker; add ids to $MODELS_FILE then scripts/02-models.sh)"
 }
 
 do_export() {
@@ -278,8 +278,8 @@ do_status() {
 for c in d.get("credentials",[]): print("    credential:", c["credential_name"], json.dumps(c["credential_values"]))'
   if key_valid; then
     ok "virtual key valid ($KEY_FILE)"
-    login=$(connected); [ -n "$login" ] && ok "GitHub connected as $login" || warn "GitHub not connected (scripts/03-connect.sh)"
-  else warn "no valid virtual key in $KEY_FILE (scripts/02-key.sh)"; fi
+    login=$(connected); [ -n "$login" ] && ok "GitHub connected as $login" || warn "GitHub not connected (scripts/01-auth.sh)"
+  else warn "no valid virtual key in $KEY_FILE (scripts/01-auth.sh)"; fi
   api GET /model/info | json '
 import collections
 c=collections.Counter(m["model_name"] for m in d["data"])

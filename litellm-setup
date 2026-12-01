@@ -4,11 +4,11 @@
 # (this folder, ~/litellm-gateway, or LITELLM_DIR): see scripts/lib/common.sh.
 #
 #   ./litellm-setup [all]        credential + virtual key + GitHub connection + models + test
-#   ./litellm-setup credential   create the GitHub Copilot credential (per_user_oauth)   = scripts/01-credential.sh
-#   ./litellm-setup key          create the virtual key and write it to KEY_FILE         = scripts/02-key.sh
-#   ./litellm-setup connect      connect your GitHub account (device code)               = scripts/03-connect.sh
-#   ./litellm-setup models       register the models listed in MODELS_FILE               = scripts/04-models.sh
-#   ./litellm-setup test         call every model of MODELS_FILE through the right API   = scripts/05-test.sh
+#   ./litellm-setup credential   create the GitHub Copilot credential (per_user_oauth)   (part of scripts/01-auth.sh)
+#   ./litellm-setup key          create the virtual key and write it to KEY_FILE         (part of scripts/01-auth.sh)
+#   ./litellm-setup connect      connect your GitHub account (device code)               (part of scripts/01-auth.sh)
+#   ./litellm-setup models       register the models listed in MODELS_FILE               (part of scripts/02-models.sh)
+#   ./litellm-setup test         call every model of MODELS_FILE through the right API   (part of scripts/02-models.sh)
 #   ./litellm-setup available    list the Copilot models your licence offers
 #   ./litellm-setup export       rewrite MODELS_FILE from the models registered in the gateway
 #   ./litellm-setup status       show credential, connection, key and models
