@@ -1,1 +1,4 @@
 .env
+.DS_Store
+litellm-gateway
+litellm-setup.conf

@@ -37,8 +37,10 @@ Contenu du dossier :
 
 ```sh
 # 1. Copier le dossier SANS .env, litellm-setup.conf ni litellm-gateway (propres à chaque poste), puis :
-sh quickstart.sh                          # crée .env (clés aléatoires), le lanceur ./litellm-gateway
+LITELLM_DIR="$PWD" sh quickstart.sh       # crée .env (clés aléatoires), le lanceur ./litellm-gateway
                                           # (chemin absolu du poste), et démarre LiteLLM + Postgres
+#   LITELLM_DIR est indispensable : sans .env, le script ne reconnaît pas ce dossier et installe
+#   ailleurs (~/litellm-gateway, ou échoue sur ./litellm-gateway s'il existe déjà comme fichier).
 
 # 2. Réglages du poste
 cp litellm-setup.conf.example litellm-setup.conf
