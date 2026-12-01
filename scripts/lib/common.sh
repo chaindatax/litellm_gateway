@@ -150,10 +150,23 @@ print(json.dumps(c[0]['credential_values']) if c else '')" "$CREDENTIAL_NAME")
   ok "created (host $GHE_HOST, per_user_oauth)"
 }
 
+# The quickstart admin user (default_user_id) only exists once someone has logged into the UI. A key owned by a
+# missing user has role "unknown" and cannot use the per-user GitHub connection: create the user like the UI does.
+ensure_user() {
+  if _ui=$(api GET "/user/info?user_id=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],safe=""))' "$LITELLM_USER")" 2>/dev/null); then
+    return 0
+  fi
+  case "$_ui" in *"not found"*) ;; *) api GET "/user/info?user_id=$LITELLM_USER" >/dev/null; return 1 ;; esac
+  body=$(python3 -c 'import json,sys;print(json.dumps({"user_id":sys.argv[1],"user_role":"proxy_admin","auto_create_key":False}))' "$LITELLM_USER")
+  api POST /user/new "$body" >/dev/null
+  ok "user $LITELLM_USER created (proxy_admin, as the UI does on first login)"
+}
+
 key_valid() { [ -s "$KEY_FILE" ] && api GET /key/info "" "$(cat "$KEY_FILE")" >/dev/null 2>&1; }
 
 do_key() {
   say "Virtual key ($KEY_FILE)"
+  ensure_user
   if key_valid; then ok "existing key is valid"; return; fi
   [ -s "$KEY_FILE" ] && warn "key in $KEY_FILE is not accepted by this gateway, creating a new one"
   body=$(python3 -c 'import json,sys;print(json.dumps({"user_id":sys.argv[1],"key_alias":"harnesses-"+sys.argv[2]}))' "$LITELLM_USER" "$(date +%Y%m%d%H%M%S)")
@@ -172,6 +185,7 @@ print(c[0].get('github_login') if c else '')" "$CREDENTIAL_NAME"
 do_connect() {
   say "GitHub connection for '$CREDENTIAL_NAME'"
   key_valid || die "no valid virtual key: run scripts/01-auth.sh first"
+  ensure_user
   KEY=$(cat "$KEY_FILE")
   login=$(connected)
   if [ -n "$login" ]; then ok "already connected as $login"; return; fi
@@ -216,6 +230,7 @@ print(json.dumps({"model_name":sys.argv[1],"litellm_params":p}))' "$id" "$CREDEN
 do_test() {
   say "Testing models (through $LITELLM_URL with the virtual key)"
   key_valid || die "no valid virtual key: run scripts/01-auth.sh first"
+  [ -n "$(connected)" ] || die "GitHub not connected for '$CREDENTIAL_NAME': run scripts/01-auth.sh and enter the code"
   KEY=$(cat "$KEY_FILE"); rc=0
   models_list | { while read -r entry flags; do
     id=${entry%%=*}

@@ -536,6 +536,8 @@ Références : [Claude Desktop – Gateway](https://claude.com/docs/third-party/
 | `per_user_oauth requires litellm_credential_name` sur un modèle GPT | Appel via `/v1/chat/completions` : passer par `/v1/responses` (1.5). |
 | Consommation de tokens énorme avec Codex | Ajouter `features.apps = false` au profil (2.2). |
 | `UnsupportedParamsError: … reasoning_effort` (Copilot CLI + Gemini) | Activer `drop_params` sur le modèle (1.5). |
+| `Your role=unknown` / `Only proxy admin…` (401) sur une installation neuve | La clé appartient à `default_user_id`, qui n'existe qu'après une première connexion à l'UI : relancer `./scripts/01-auth.sh`, qui crée l'utilisateur. |
+| `invalid api key provided` | L'outil lit un autre fichier que `KEY_FILE`, ou la clé vient d'une autre installation : relancer `./scripts/01-auth.sh` et pointer l'outil vers `KEY_FILE`. |
 | Credentials illisibles après réinstallation | `LITELLM_SALT_KEY` a changé : restaurer l'ancien `.env`. |
 
 Consommation récente par modèle :
