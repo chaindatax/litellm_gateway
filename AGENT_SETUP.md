@@ -13,7 +13,7 @@ L'installation est terminée quand :
 1. `./litellm-gateway status` indique que LiteLLM et Postgres tournent ;
 2. `./litellm-setup status` montre le credential, la connexion GitHub (`GitHub connected as <login>`), la clé
    virtuelle et les modèles de `models.conf` ;
-3. `./litellm-setup test` répond correctement pour chaque modèle ;
+3. `./scripts/05-test.sh` répond correctement pour chaque modèle ;
 4. chaque outil choisi par l'utilisateur (section 2 du README) appelle la passerelle avec succès.
 
 ## Règles à respecter
@@ -92,25 +92,30 @@ Puis renseigner dans `litellm-setup.conf` les valeurs de l'étape 0 : `GHE_HOST`
 
 ## Étape 4 — Configurer LiteLLM
 
-Lancer les sous-commandes une à une plutôt que `./litellm-setup` (tout-en-un), car la connexion GitHub bloque en
-attendant une action humaine :
+Lancer **un script par étape**, dans l'ordre, et vérifier la sortie de chacun avant de passer au suivant. Ne pas
+lancer `./litellm-setup` (tout-en-un) : la connexion GitHub bloque en attendant une action humaine. Les scripts trouvent
+seuls l'installation (ce dossier, `~/litellm-gateway`, `LITELLM_DIR` ou le conteneur en cours d'exécution) : ne rien
+copier ni déplacer.
 
 ```sh
-./litellm-setup credential
-./litellm-setup key          # écrit la clé virtuelle dans KEY_FILE (ne pas l'afficher)
+./scripts/01-credential.sh
+./scripts/02-key.sh          # écrit la clé virtuelle dans KEY_FILE (ne pas l'afficher)
 ```
+
+Si un script échoue, lire son message d'erreur, le signaler à l'utilisateur et s'arrêter : ne pas tenter de
+contournement (appels `curl` manuels, modification des scripts, réinstallation).
 
 ### 4.1 Connexion GitHub (action humaine requise)
 
-`./litellm-setup connect` affiche une URL (`https://<GHE_HOST>/login/device`) et un code, puis attend que
+`./scripts/03-connect.sh` affiche une URL (`https://<GHE_HOST>/login/device`) et un code, puis attend que
 l'utilisateur valide dans son navigateur. Il n'y a pas de délai d'expiration côté script.
 
-1. Lancer `./litellm-setup connect` **en arrière-plan** (ou avec un délai d'attente long), en capturant la sortie.
+1. Lancer `./scripts/03-connect.sh` **en arrière-plan** (ou avec un délai d'attente long), en capturant la sortie.
 2. Transmettre immédiatement à l'utilisateur l'URL et le code (le code n'est pas un secret durable ; il est aussi
    copié dans le presse-papiers sur macOS) et lui demander de valider.
 3. Attendre la fin de la commande : `connected as <login>` = succès.
    - `no_copilot_seat` : le compte n'a pas de licence Copilot sur ce host. S'arrêter et le signaler.
-   - autre statut (code expiré, refus) : relancer `./litellm-setup connect`.
+   - autre statut (code expiré, refus) : relancer `./scripts/03-connect.sh`.
 
 Si la connexion existe déjà, la commande affiche `already connected as <login>` et rend la main.
 
@@ -125,8 +130,8 @@ proposer la modification de `models.conf` (format : `<id-copilot> [drop_params]`
 attendre son accord avant de l'éditer, car le fichier est versionné et partagé entre postes.
 
 ```sh
-./litellm-setup models
-./litellm-setup test
+./scripts/04-models.sh
+./scripts/05-test.sh
 ./litellm-setup status
 ```
 
@@ -157,7 +162,7 @@ Terminer par un résumé court :
 - URL de la passerelle et de l'UI (`http://127.0.0.1:<port>/ui`, utilisateur `admin`, mot de passe =
   `LITELLM_MASTER_KEY` de `.env` — indiquer où le trouver, ne pas l'afficher) ;
 - login GitHub connecté et host ;
-- modèles déclarés et résultat de `./litellm-setup test` (succès / échecs avec l'erreur) ;
+- modèles déclarés et résultat de `./scripts/05-test.sh` (succès / échecs avec l'erreur) ;
 - outils configurés, fichiers créés ou modifiés, et commande de lancement de chacun ;
 - étapes laissées à l'utilisateur (Claude Desktop, alias shell, modèles à retirer dans l'UI…).
 
@@ -165,9 +170,9 @@ Terminer par un résumé court :
 
 | Situation | Conduite à tenir |
 |---|---|
-| Connexion GitHub expirée plus tard (`Connect GitHub Copilot for credential …`) | `./litellm-setup connect`, puis étape 4.1 |
-| Nouveau modèle à ajouter | l'ajouter à `models.conf`, `./litellm-setup models`, `./litellm-setup test`, puis l'ajouter dans les configurations d'outils |
-| Modèle à retirer ou option à changer sur un modèle existant | le script ne modifie rien d'existant : supprimer le modèle dans l'UI, puis `./litellm-setup models` |
+| Connexion GitHub expirée plus tard (`Connect GitHub Copilot for credential …`) | `./scripts/03-connect.sh`, puis étape 4.1 |
+| Nouveau modèle à ajouter | l'ajouter à `models.conf`, `./scripts/04-models.sh`, `./scripts/05-test.sh`, puis l'ajouter dans les configurations d'outils |
+| Modèle à retirer ou option à changer sur un modèle existant | le script ne modifie rien d'existant : supprimer le modèle dans l'UI, puis `./scripts/04-models.sh` |
 | Répliquer la liste de modèles d'un autre poste | `./litellm-setup export` sur la source, committer `models.conf` (avec accord) |
-| Mise à jour de LiteLLM | `./litellm-gateway update`, puis `./litellm-setup status` et `./litellm-setup test` |
+| Mise à jour de LiteLLM | `./litellm-gateway update`, puis `./litellm-setup status` et `./scripts/05-test.sh` |
 | Credentials illisibles après réinstallation | `.env` a été régénéré : restaurer l'ancien, ne rien recréer |

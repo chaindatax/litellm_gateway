@@ -23,109 +23,97 @@ Versions validées : LiteLLM `latest` (déc. 2026), OpenCode 2.4, Codex 0.172, C
 
 ---
 
-## 0. Démarrage rapide sur un nouveau poste
+## 0. Installation par un agent (recommandé)
+
+Un agent de code installe et configure tout en suivant [`AGENT_SETUP.md`](AGENT_SETUP.md) : passerelle, credential,
+connexion GitHub, modèles, puis configuration des outils installés sur le poste.
+
+Prérequis : Docker Desktop, Podman ou Rancher Desktop (avec Compose v2), `curl`, `python3`, et un agent de code
+(Copilot CLI, Claude Code, Codex, OpenCode…).
+
+1. Cloner le dépôt et ouvrir un agent **dans ce dossier** :
+
+   ```sh
+   git clone git@github.com:chaindatax/litellm_gateway.git && cd litellm_gateway
+   copilot          # ou : claude, codex, opencode
+   ```
+
+2. Coller la consigne suivante :
+
+   ```text
+   Lis AGENT_SETUP.md et exécute-le de bout en bout pour installer et configurer la passerelle sur ce poste.
+   ```
+
+3. Répondre aux questions de l'agent : host GitHub (`<tenant>.ghe.com` ou `github.com`), nom du credential,
+   outils à configurer, modèles à déclarer.
+
+4. **Connexion GitHub** : l'agent affiche une URL (`https://<tenant>.ghe.com/login/device`) et un code. Ouvrir l'URL,
+   saisir le code et valider ; l'agent reprend seul ensuite.
+
+5. Lire le compte rendu final : modèles testés, outils configurés et commandes pour les lancer.
+
+L'agent doit exécuter des commandes shell, Docker et réseau (`127.0.0.1`, GitHub) : accepter ses demandes
+d'autorisation. Il ne doit jamais afficher les clés ni régénérer `.env`, et demande avant de modifier une
+configuration d'outil existante.
 
 Contenu du dossier :
 
 | Fichier | Rôle |
 |---|---|
+| `AGENT_SETUP.md` | Instructions suivies par l'agent pour l'installation et la configuration |
 | `docker-compose.quickstart.yml`, `quickstart.sh`, `litellm-gateway` | La passerelle (LiteLLM + Postgres) |
-| `litellm-setup` | Configure LiteLLM : credential, clé virtuelle, connexion GitHub, modèles, tests |
+| `scripts/01-credential.sh` … `05-test.sh` | Un script par étape de configuration de LiteLLM (1.0 bis) |
+| `litellm-setup`, `litellm-setup.conf.example` | Toutes les étapes d'un coup, et les réglages du poste |
 | `models.conf` | Liste des modèles à déclarer (versionnée, partagée entre postes) |
-| `litellm-setup.conf.example` | Modèle des réglages propres au poste → copier en `litellm-setup.conf` |
 | `copilot-litellm` | Lanceur Copilot CLI via la passerelle (2.4) |
-| `AGENT_SETUP.md` | Instructions pour qu'un agent de code fasse l'installation et la configuration |
 
-```sh
-# 1. Copier le dossier SANS .env, litellm-setup.conf ni litellm-gateway (propres à chaque poste), puis :
-LITELLM_DIR="$PWD" sh quickstart.sh       # crée .env (clés aléatoires), le lanceur ./litellm-gateway
-                                          # (chemin absolu du poste), et démarre LiteLLM + Postgres
-#   LITELLM_DIR est indispensable : sans .env, le script ne reconnaît pas ce dossier et installe
-#   ailleurs (~/litellm-gateway, ou échoue sur ./litellm-gateway s'il existe déjà comme fichier).
-
-# 2. Réglages du poste
-cp litellm-setup.conf.example litellm-setup.conf
-$EDITOR litellm-setup.conf                # GHE_HOST, CREDENTIAL_NAME, KEY_FILE…
-
-# 3. Tout configurer (idempotent, relançable sans risque)
-./litellm-setup
-#   → crée le credential, la clé virtuelle (écrite dans KEY_FILE),
-#     lance la connexion GitHub (affiche l'URL + le code, ouvre le navigateur),
-#     déclare les modèles de models.conf, puis teste chaque modèle.
-#   (ou à la main dans l'interface web : section 1.6, avec captures)
-
-# 4. Configurer les outils installés : section 2 (OpenCode, Codex, Claude Code, Copilot CLI, Claude Desktop).
-```
-
-### 0.1 Variante : installer LiteLLM avec le script officiel
-
-Sur un poste vierge, on peut aussi installer la passerelle avec le quickstart officiel de LiteLLM
-([doc](https://docs.litellm.ai/docs/proxy/docker_quick_start)). Il faut Docker, Podman ou Rancher Desktop, avec Compose v2.
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/BerriAI/litellm/main/litellm/scripts/quickstart.sh | sh
-```
-
-Le script :
-
-- vérifie le moteur de conteneurs (docker, podman ou nerdctl, avec Compose v2) ;
-- demande le dossier d'installation, `~/litellm-gateway` (recommandé) ou `./litellm-gateway`. `LITELLM_DIR=<dossier>`
-  évite la question, et `--yes` accepte les choix par défaut (`curl -fsSL … | sh -s -- --yes`) ;
-- prend le port 4000, ou le premier port libre jusqu'à 4099. `LITELLM_PORT` impose un port ;
-- télécharge `docker-compose.quickstart.yml` et génère `.env` (droits 600) : `LITELLM_MASTER_KEY`, `LITELLM_SALT_KEY`,
-  `POSTGRES_PASSWORD`, port, écoute sur `127.0.0.1` ;
-- crée le lanceur `litellm-gateway` (lien dans `~/.local/bin` si ce dossier est dans le `PATH`) ;
-- démarre LiteLLM + Postgres, attend que la passerelle réponde, puis affiche l'URL de l'UI (`http://localhost:4000/ui`),
-  l'utilisateur `admin` et le mot de passe, qui est la master key.
-
-```sh
-litellm-gateway status|logs|open|stop|up|restart|update   # stop conserve modèles, clés et logs
-litellm-gateway uninstall                                 # ⚠️ supprime la base, les fichiers et .env
-```
-
-Pour poursuivre avec la configuration Copilot (étapes 2 à 4 ci-dessus), `litellm-setup` doit être lancé depuis le
-dossier qui contient `.env` et `docker-compose.quickstart.yml` :
-
-```sh
-cp litellm-setup models.conf litellm-setup.conf.example copilot-litellm ~/litellm-gateway/
-cd ~/litellm-gateway && cp litellm-setup.conf.example litellm-setup.conf && $EDITOR litellm-setup.conf
-./litellm-setup
-```
-
-Si le port n'est pas 4000, définissez `LITELLM_URL=http://127.0.0.1:<port>` dans `litellm-setup.conf`, et adaptez
-l'URL dans la configuration des outils (section 2). Les mêmes règles s'appliquent : ne régénérez jamais `LITELLM_SALT_KEY`.
-
-### 0.2 Commandes de `litellm-setup`
-
-```sh
-./litellm-setup status       # credential, connexion GitHub, clé, modèles déclarés
-./litellm-setup available    # modèles Copilot offerts par la licence (id, éditeur, API supportées)
-./litellm-setup models       # déclare les modèles ajoutés à models.conf (ignore ceux déjà présents)
-./litellm-setup test         # appelle chaque modèle (chat/completions, sinon /v1/responses)
-./litellm-setup connect      # refait la connexion GitHub (expirée / révoquée)
-./litellm-setup export       # réécrit models.conf depuis la passerelle (pour la répliquer ailleurs)
-```
-
-Format de `models.conf` : une ligne par modèle, `<id-copilot> [drop_params]`. Le nom dans LiteLLM est l'id Copilot.
-
-Le script ne supprime ni ne modifie jamais rien d'existant : un modèle retiré de `models.conf` reste déclaré
-(le supprimer dans l'UI), et une option ajoutée à un modèle existant n'est pas appliquée (le supprimer, puis relancer
-`./litellm-setup models`). La commande `available` s'appuie sur des fonctions internes de LiteLLM et peut
-cesser de marcher après une mise à jour.
+Les fichiers `.env`, `litellm-setup.conf` et `litellm-gateway` sont propres à chaque poste et ne sont pas versionnés.
 
 ---
 
-## 1. La passerelle
+## 1. Installation manuelle
+
+Cette procédure fait la même chose que l'agent, à la main : démarrer la passerelle, puis la configurer par l'API
+(sections 1.1 à 1.4) ou entièrement dans l'interface web (section 1.6).
+
+### 1.0 Démarrer la passerelle
 
 ```sh
-./litellm-gateway            # menu
+LITELLM_DIR="$PWD" sh quickstart.sh   # crée .env (clés aléatoires), le lanceur ./litellm-gateway, démarre LiteLLM + Postgres
+./litellm-gateway                     # menu
 ./litellm-gateway up|down|restart|status|logs|open|update
 ```
 
-- URL : http://127.0.0.1:4000, avec l'interface sur `/ui`.
+- `LITELLM_DIR` est indispensable : sans `.env`, le script ne reconnaît pas ce dossier et installe ailleurs
+  (`~/litellm-gateway`).
+- URL : http://127.0.0.1:4000, avec l'interface sur `/ui` (utilisateur `admin`, mot de passe = `LITELLM_MASTER_KEY`
+  de `.env`). Si le port 4000 est pris, le script prend le suivant libre : voir `LITELLM_PORT` dans `.env`.
 - `.env` contient la master key, la salt key et le mot de passe Postgres. **Ne régénérez jamais `LITELLM_SALT_KEY`** :
   les credentials déjà chiffrés en base deviendraient illisibles.
 - Les modèles et credentials sont stockés en base Postgres (`STORE_MODEL_IN_DB=True`).
+- `./litellm-gateway stop` conserve modèles, clés et logs ; `./litellm-gateway uninstall` ⚠️ supprime la base et `.env`.
+
+### 1.0 bis Configurer LiteLLM avec un script par étape
+
+Les étapes 1.1 à 1.4 existent aussi en scripts, à lancer dans l'ordre. Chacun est idempotent : il ne refait pas ce
+qui existe déjà et peut être relancé sans risque.
+
+```sh
+cp litellm-setup.conf.example litellm-setup.conf && $EDITOR litellm-setup.conf   # GHE_HOST, CREDENTIAL_NAME, KEY_FILE
+./scripts/01-credential.sh   # crée le credential GitHub Copilot (per_user_oauth)            → 1.1
+./scripts/02-key.sh          # crée la clé virtuelle et l'écrit dans KEY_FILE (droits 600)    → 1.3
+./scripts/03-connect.sh      # connexion GitHub : affiche une URL et un code, attend la validation → 1.2
+./scripts/04-models.sh       # déclare les modèles de models.conf (ne nécessite que le credential) → 1.4
+./scripts/05-test.sh         # appelle chaque modèle avec la clé virtuelle
+./litellm-setup status       # état ; ./litellm-setup available liste les modèles de la licence
+```
+
+Les scripts trouvent la passerelle où qu'elle soit installée, dans cet ordre : `LITELLM_DIR` (variable
+d'environnement ou `litellm-setup.conf`), ce dossier, `~/litellm-gateway` (dossier par défaut du quickstart officiel),
+`./litellm-gateway`, puis le dossier enregistré sur le conteneur LiteLLM en cours d'exécution. La master key et le port
+sont lus sur le conteneur s'il tourne, sinon dans le `.env` de l'installation. Ils peuvent donc être lancés depuis un
+clone de ce dépôt séparé de l'installation, sans rien copier. Si plusieurs passerelles tournent, préciser
+`LITELLM_DIR=<dossier>`.
 
 ### 1.1 Créer le credential GitHub Copilot
 
@@ -217,7 +205,7 @@ avec `litellm_settings.drop_params: true`.
 
 ### 1.6 Procédure manuelle pas à pas dans l'interface
 
-Cette section reprend les étapes 1.1 à 1.4 entièrement dans l'interface web, sans `litellm-setup` ni `curl`.
+Cette section reprend les étapes 1.1 à 1.4 entièrement dans l'interface web, sans `curl`.
 Captures faites avec LiteLLM v1.111.1 : les libellés peuvent bouger d'une version à l'autre.
 
 **1. Se connecter.** Ouvrez http://127.0.0.1:4000/ui (`./litellm-gateway open`). Utilisateur `admin`, mot de passe =
@@ -248,8 +236,7 @@ la connexion ; refaites **Connect** si elle expire.
 
 - **Provider** : *Github Copilot* ;
 - **LiteLLM Model Name(s)** : choisissez le modèle dans la liste (`github_copilot/claude-sonnet-5.5`…). La liste
-  vient du catalogue LiteLLM, pas de votre licence : vérifiez l'id dans le menu de modèles de Copilot ou avec
-  `./litellm-setup available`. S'il manque, choisissez *Custom Model Name* et saisissez `github_copilot/<id>` ;
+  vient du catalogue LiteLLM, pas de votre licence : vérifiez l'id dans le menu de modèles de Copilot. S'il manque, choisissez *Custom Model Name* et saisissez `github_copilot/<id>` ;
 - **Model Mappings → Public Model Name** : remplacez `github_copilot/<id>` par `<id>` (`claude-sonnet-5.5`). C'est le
   nom que les outils utiliseront, et celui de `models.conf` ;
 - **Existing Credentials** : le credential créé à l'étape 2. Ne remplissez pas *API Key* ni *Upstream API Base* ;
