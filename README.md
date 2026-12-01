@@ -392,7 +392,7 @@ On utilise un fichier de réglages séparé, chargé à la demande, pour ne pas 
 
 ```json
 {
-  "apiKeyHelper": "cat /Users/<you>/.config/litellm/copilot.key",
+  "apiKeyHelper": "cat \"$HOME/.config/litellm/copilot.key\"",
   "env": {
     "ANTHROPIC_BASE_URL": "http://127.0.0.1:4000",
     "ANTHROPIC_DEFAULT_OPUS_MODEL": "claude-opus-5.5",
@@ -409,6 +409,13 @@ claude --settings ~/.claude/litellm.settings.json --model opus   # Opus
 alias claude-copilot='claude --settings ~/.claude/litellm.settings.json'   # dans ~/.zshrc
 ```
 
+- `claude-copilot` est un **alias de commande shell**, pas un nom de modèle : ne pas le passer à `--model` ni le chercher
+  dans `models.conf`. Les modèles utilisés sont ceux des variables `ANTHROPIC_DEFAULT_*_MODEL`, qui doivent tous figurer
+  dans `models.conf` (et donc avoir été déclarés par `./scripts/02-models.sh`). Si la licence ne propose pas l'un d'eux
+  (`./litellm-setup available`), remplacez-le par un modèle Claude déclaré.
+- `apiKeyHelper` doit pointer vers le `KEY_FILE` de `litellm-setup.conf` (par défaut
+  `$HOME/.config/litellm/copilot.key`). Erreur « apiKeyHelper script is failing » : le fichier n'existe pas à ce chemin
+  ou `./scripts/01-auth.sh` n'a pas été lancé. Vérification : `cat "$HOME/.config/litellm/copilot.key" >/dev/null && echo ok`.
 - Claude Code parle l'API Anthropic `/v1/messages`, que LiteLLM expose nativement. Seuls les modèles Claude sont utilisables.
 - Les variables `ANTHROPIC_DEFAULT_*_MODEL` traduisent les alias `opus`, `sonnet` et `haiku`, y compris pour les tâches de fond
   qui utilisent Haiku, vers les noms déclarés dans LiteLLM.
