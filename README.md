@@ -34,6 +34,7 @@ Contenu du dossier :
 | `models.conf` | Liste des modèles à déclarer (versionnée, partagée entre postes) |
 | `litellm-setup.conf.example` | Modèle des réglages propres au poste → copier en `litellm-setup.conf` |
 | `copilot-litellm` | Lanceur Copilot CLI via la passerelle (2.4) |
+| `AGENT_SETUP.md` | Instructions pour qu'un agent de code fasse l'installation et la configuration |
 
 ```sh
 # 1. Copier le dossier SANS .env, litellm-setup.conf ni litellm-gateway (propres à chaque poste), puis :
