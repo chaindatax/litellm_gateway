@@ -49,6 +49,7 @@ $EDITOR litellm-setup.conf                # GHE_HOST, CREDENTIAL_NAME, KEY_FILE�
 #   → crée le credential, la clé virtuelle (écrite dans KEY_FILE),
 #     lance la connexion GitHub (affiche l'URL + le code, ouvre le navigateur),
 #     déclare les modèles de models.conf, puis teste chaque modèle.
+#   (ou à la main dans l'interface web : section 1.6, avec captures)
 
 # 4. Configurer les outils installés : section 2 (OpenCode, Codex, Claude Code, Copilot CLI).
 ```
@@ -210,6 +211,84 @@ Certains clients envoient des paramètres que Copilot refuse pour un modèle don
 ajoutez `"drop_params": true` dans `litellm_params` à la création, ou faites
 `PATCH /model/<model_id>/update` avec `{"litellm_params":{"drop_params":true}}`. On peut aussi l'activer globalement
 avec `litellm_settings.drop_params: true`.
+
+### 1.6 Procédure manuelle pas à pas dans l'interface
+
+Cette section reprend les étapes 1.1 à 1.4 entièrement dans l'interface web, sans `litellm-setup` ni `curl`.
+Captures faites avec LiteLLM v1.111.1 : les libellés peuvent bouger d'une version à l'autre.
+
+**1. Se connecter.** Ouvrez http://127.0.0.1:4000/ui (`./litellm-gateway open`). Utilisateur `admin`, mot de passe =
+`LITELLM_MASTER_KEY` du fichier `.env`.
+
+![Écran de connexion](doc/image/01-login.png)
+
+**2. Créer le credential.** Menu **Models + Endpoints** → onglet **LLM Credentials** → **Add Credential**.
+
+![Onglet LLM Credentials](doc/image/02-credentials.png)
+
+| Champ | Valeur |
+|---|---|
+| Credential Name | `<credential>`, sans espace (`ghe-copilot`). Immuable, voir 1.1 |
+| Display Name | libre |
+| Provider | **Github Copilot** |
+| Auth Type | **Per-user GitHub OAuth** (`per_user_oauth`) |
+| GitHub host | `<tenant>.ghe.com` (vide ou `github.com` pour GitHub.com) |
+
+![Formulaire Add New Credential](doc/image/03-credential-form.png)
+
+**3. Connecter son compte GitHub.** Sur le même onglet, le tableau **Your connections** liste les credentials
+`per_user_oauth`. Cliquez **Connect** en face du credential, ouvrez `https://<tenant>.ghe.com/login/device` et saisissez
+le code affiché. Le statut passe à **Connected as @votre-login** (capture de l'étape 2). Le bouton **Disconnect** révoque
+la connexion ; refaites **Connect** si elle expire.
+
+**4. Déclarer un modèle.** Onglet **Add Model** :
+
+- **Provider** : *Github Copilot* ;
+- **LiteLLM Model Name(s)** : choisissez le modèle dans la liste (`github_copilot/claude-sonnet-5.5`…). La liste
+  vient du catalogue LiteLLM, pas de votre licence : vérifiez l'id dans le menu de modèles de Copilot ou avec
+  `./litellm-setup available`. S'il manque, choisissez *Custom Model Name* et saisissez `github_copilot/<id>` ;
+- **Model Mappings → Public Model Name** : remplacez `github_copilot/<id>` par `<id>` (`claude-sonnet-5.5`). C'est le
+  nom que les outils utiliseront, et celui de `models.conf` ;
+- **Existing Credentials** : le credential créé à l'étape 2. Ne remplissez pas *API Key* ni *Upstream API Base* ;
+- **Add Model**. **Ne cliquez pas sur « Test Connect »** : il ignore le credential `per_user_oauth` et vise github.com
+  (voir 1.4). Le test se fait à l'étape 6.
+
+![Formulaire Add Model](doc/image/04-add-model.png)
+
+Répétez pour chaque modèle. Ils apparaissent dans l'onglet **Deployed Models**, avec le credential dans la colonne
+*Credentials* :
+
+![Liste des modèles déclarés](doc/image/05-models-list.png)
+
+**5. Créer la clé virtuelle des outils.** Menu **Virtual Keys** → **+ Create New Key** :
+
+- **Owned By** : **You**. La clé est ainsi rattachée à votre utilisateur, donc à votre connexion GitHub (voir 1.3) ;
+- **Team** : vide ;
+- **Key Name** : `harnesses` (libre) ;
+- **Models** : vide pour autoriser tous les modèles ;
+- **Create Key**.
+
+![Création de la clé virtuelle](doc/image/06-create-key.png)
+
+La clé (`sk-…`) n'est affichée **qu'une fois** : copiez-la dans `<key-file>` sans retour à la ligne, avec des droits
+restreints :
+
+```sh
+mkdir -p ~/.config/litellm && umask 077
+pbpaste | tr -d '\n' > ~/.config/litellm/copilot.key   # après avoir copié la clé dans l'UI
+```
+
+**6. Tester.** Menu **Playground** : choisissez un modèle, envoyez « Réponds juste OK ». Une réponse confirme que le
+credential, la connexion GitHub et le modèle fonctionnent. Le Playground utilise la session de l'UI (utilisateur `admin`) :
+testez aussi la clé virtuelle avec la commande `curl` de 1.4. Le sélecteur à droite du modèle choisit l'API
+(`chat/completions` par défaut) : pour les modèles GPT, passez sur l'API Responses (voir 1.5).
+
+![Test dans le Playground](doc/image/07-playground.png)
+
+**7. (Si besoin) Activer `drop_params` sur un modèle.** Onglet **Deployed Models** → cliquez l'id du modèle →
+**Edit Settings**. Dans **LiteLLM Params**, ajoutez `"drop_params": true`, puis **Save Changes** (voir 1.5).
+
+![Paramètre drop_params d'un modèle](doc/image/08-drop-params.png)
 
 ---
 
