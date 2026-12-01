@@ -12,6 +12,8 @@ LITELLM_USER=default_user_id
 # File receiving the virtual key shared by OpenCode / Codex / Claude Code / Copilot CLI
 KEY_FILE=$HOME/.config/litellm/copilot.key
 
-# Gateway URL and model list
-LITELLM_URL=http://127.0.0.1:4000
+# Gateway URL: detected from the running container or the .env of the install; set it only to force another one
+#LITELLM_URL=http://127.0.0.1:4000
+
+# Model list
 MODELS_FILE=./models.conf

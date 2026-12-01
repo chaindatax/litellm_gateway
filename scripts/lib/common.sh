@@ -9,6 +9,8 @@
 #   4. the folder recorded on the running LiteLLM container (docker compose label)
 # The master key and the port are read from the running container when there is one, else from <dir>/.env.
 set -eu
+# a failing API call inside a pipeline must stop the script, not feed an error body to the JSON parser
+(set -o pipefail) 2>/dev/null && set -o pipefail
 
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then B='\033[1m' G='\033[32m' Y='\033[33m' R='\033[31m' N='\033[0m'; else B='' G='' Y='' R='' N=''; fi
 say()  { printf "${B}==> %s${N}\n" "$*"; }
@@ -104,9 +106,20 @@ api() {
     -H "Authorization: Bearer $_tok" -H 'Content-Type: application/json' ${3:+-d "$3"}) || return 1
   _code=$(printf '%s' "$_out" | tail -n1); _body=$(printf '%s' "$_out" | sed '$d')
   printf '%s' "$_body"
-  [ "$_code" -lt 400 ] || { printf '\nHTTP %s\n' "$_code" >&2; return 1; }
+  [ "$_code" -lt 400 ] || { printf "${R}Error:${N} %s %s -> HTTP %s: %s\n" "$1" "$2" "$_code" "$_body" >&2; return 1; }
 }
-json() { _py=$1; shift; python3 -c "import json,sys; d=json.load(sys.stdin); $_py" "$@"; }
+
+# model_info -> JSON of GET /model/info. A gateway with no model yet answers HTTP 500
+# "LLM Model List not loaded": treat it as an empty list.
+model_info() {
+  if _mi=$(api GET /model/info 2>/dev/null); then printf '%s' "$_mi"; return; fi
+  case "$_mi" in
+    *"Model List not loaded"*) printf '{"data":[]}' ;;
+    *) api GET /model/info >/dev/null; return 1 ;;
+  esac
+}
+# json PYCODE [ARGS] - runs PYCODE with d = JSON from stdin; empty stdin (a failed API call) fails quietly
+json() { _py=$1; shift; python3 -c "import json,sys; r=sys.stdin.read(); r.strip() or sys.exit(1); d=json.loads(r); $_py" "$@"; }
 
 models_list() {  # prints "<id> <flags>" lines from MODELS_FILE
   [ -f "$MODELS_FILE" ] || die "$MODELS_FILE not found"
@@ -187,7 +200,7 @@ do_connect() {
 
 do_models() {
   say "Models from $MODELS_FILE"
-  existing=$(api GET /model/info | json 'print("\n".join(sorted({m["model_name"] for m in d["data"]})))')
+  existing=$(model_info | json 'print("\n".join(sorted({m["model_name"] for m in d["data"]})))')
   models_list | while read -r id flags; do
     if printf '%s\n' "$existing" | grep -qxF "$id"; then ok "$id (already registered)"; continue; fi
     body=$(python3 -c '
@@ -260,7 +273,7 @@ do_export() {
   {
     sed -n '1,/^$/p' "$MODELS_FILE" 2>/dev/null | grep '^#' || true
     echo
-    api GET /model/info | json '
+    model_info | json '
 seen=set()
 for m in d["data"]:
     p=m["litellm_params"]; mod=p.get("model","")
@@ -280,7 +293,7 @@ for c in d.get("credentials",[]): print("    credential:", c["credential_name"],
     ok "virtual key valid ($KEY_FILE)"
     login=$(connected); [ -n "$login" ] && ok "GitHub connected as $login" || warn "GitHub not connected (scripts/01-auth.sh)"
   else warn "no valid virtual key in $KEY_FILE (scripts/01-auth.sh)"; fi
-  api GET /model/info | json '
+  model_info | json '
 import collections
 c=collections.Counter(m["model_name"] for m in d["data"])
 for n,k in sorted(c.items()): print("    model:", n, "(x%d deployments)" % k if k>1 else "")'
