@@ -1,0 +1,45 @@
+#!/bin/sh
+# Launch GitHub Copilot CLI against the local LiteLLM gateway (BYOK mode).
+#
+#   ./copilot-litellm [model] [copilot args...]
+#   ./copilot-litellm                          # claude-sonnet-5.5
+#   ./copilot-litellm gpt-6.2-sol
+#   ./copilot-litellm gemini-4-neon -p "explain this repo"
+#
+# The API is picked from the model family (see README §1.5):
+#   claude-*      -> Anthropic Messages  (/v1/messages)
+#   gpt-*, grok-* -> OpenAI Responses    (/v1/responses)  - Responses-only on Copilot
+#   anything else -> OpenAI Chat Completions (/v1/chat/completions)
+#
+# Overrides: LITELLM_URL (default http://127.0.0.1:4000), LITELLM_KEY_FILE.
+set -eu
+
+LITELLM_URL="${LITELLM_URL:-http://127.0.0.1:4000}"
+if [ -z "${LITELLM_KEY_FILE:-}" ]; then
+  for f in "$HOME/.config/litellm/copilot.key" "$HOME/.config/opencode/litellm.key"; do
+    [ -f "$f" ] && LITELLM_KEY_FILE="$f" && break
+  done
+fi
+[ -n "${LITELLM_KEY_FILE:-}" ] && [ -f "$LITELLM_KEY_FILE" ] || {
+  echo "LiteLLM key file not found; set LITELLM_KEY_FILE (see README §1.3)" >&2; exit 1; }
+
+model="claude-sonnet-5.5"
+case "${1:-}" in ""|-*) ;; *) model="$1"; shift ;; esac
+
+unset COPILOT_PROVIDER_WIRE_API
+case "$model" in
+  claude-*)
+    export COPILOT_PROVIDER_TYPE=anthropic
+    export COPILOT_PROVIDER_BASE_URL="$LITELLM_URL" ;;
+  gpt-*|o[0-9]*|grok-*)
+    export COPILOT_PROVIDER_TYPE=openai
+    export COPILOT_PROVIDER_WIRE_API=responses
+    export COPILOT_PROVIDER_BASE_URL="$LITELLM_URL/v1" ;;
+  *)
+    export COPILOT_PROVIDER_TYPE=openai
+    export COPILOT_PROVIDER_BASE_URL="$LITELLM_URL/v1" ;;
+esac
+
+export COPILOT_PROVIDER_API_KEY_COMMAND="cat '$LITELLM_KEY_FILE'"
+export COPILOT_MODEL="$model"
+exec copilot "$@"

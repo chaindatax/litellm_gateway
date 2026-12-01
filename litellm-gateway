@@ -1,0 +1,5 @@
+#!/bin/sh
+# Manages the LiteLLM Gateway in this folder. Run it for a menu, or with one of
+# status, up, down, restart, logs, open, update, uninstall
+export LITELLM_DIR='/Users/vincentjuge/devel/airliquide/litellm/litellm-gateway'
+exec sh "$LITELLM_DIR/quickstart.sh" "$@"

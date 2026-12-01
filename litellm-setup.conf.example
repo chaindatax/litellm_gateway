@@ -1,0 +1,17 @@
+# Copy to litellm-setup.conf and adapt. Environment variables override these values.
+
+# GitHub host of your Copilot licence: <tenant>.ghe.com (GHE.com data residency) or github.com
+GHE_HOST=mycompany.ghe.com
+
+# Name of the GitHub Copilot credential in LiteLLM (immutable once created; avoid spaces)
+CREDENTIAL_NAME=ghe-copilot
+
+# LiteLLM user that owns the GitHub connection and the virtual key (quickstart admin user)
+LITELLM_USER=default_user_id
+
+# File receiving the virtual key shared by OpenCode / Codex / Claude Code / Copilot CLI
+KEY_FILE=$HOME/.config/litellm/copilot.key
+
+# Gateway URL and model list
+LITELLM_URL=http://127.0.0.1:4000
+MODELS_FILE=./models.conf
