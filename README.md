@@ -2,7 +2,7 @@
 
 Passerelle LiteLLM locale qui expose les modèles **GitHub Copilot** auxquels votre compte a droit
 (GitHub.com ou tenant **GHE.com** à résidence des données, `<tenant>.ghe.com`) à n'importe quel outil de code
-local : OpenCode, Codex, Claude Code, Copilot CLI, ou tout client compatible OpenAI ou Anthropic.
+local : OpenCode, Codex, Claude Code, Copilot CLI, Claude Desktop, ou tout client compatible OpenAI ou Anthropic.
 
 ```
 OpenCode / Codex / Claude Code / … ──► http://127.0.0.1:4000  (LiteLLM, Docker)
@@ -51,7 +51,7 @@ $EDITOR litellm-setup.conf                # GHE_HOST, CREDENTIAL_NAME, KEY_FILE�
 #     déclare les modèles de models.conf, puis teste chaque modèle.
 #   (ou à la main dans l'interface web : section 1.6, avec captures)
 
-# 4. Configurer les outils installés : section 2 (OpenCode, Codex, Claude Code, Copilot CLI).
+# 4. Configurer les outils installés : section 2 (OpenCode, Codex, Claude Code, Copilot CLI, Claude Desktop).
 ```
 
 ### 0.1 Variante : installer LiteLLM avec le script officiel
@@ -431,7 +431,45 @@ la surcharger avec `LITELLM_KEY_FILE`, et l'URL de la passerelle avec `LITELLM_U
 
 Les modèles Gemini ont besoin de `drop_params` (voir 1.5).
 
-### 2.5 Autres clients
+### 2.5 Claude Desktop (inférence tierce)
+
+> Non testé de bout en bout sur ce poste : la configuration se fait dans l'interface de l'application.
+
+Claude Desktop peut envoyer toutes ses requêtes vers une passerelle (mode « third-party inference »). Il appelle
+`/v1/messages` (comme Claude Code) et construit sa liste de modèles depuis `GET /v1/models`, en ne gardant que les noms
+qui contiennent « claude ».
+
+1. Menu **Help → Troubleshooting → Enable Developer Mode**.
+2. Menu **Developer → Configure Third-Party Inference…**, section *Connection* :
+
+   | Champ | Valeur |
+   |---|---|
+   | Inference provider | `Gateway` |
+   | Gateway base URL | `http://127.0.0.1:4000` (**sans `/v1`** : l'app ajoute `/v1/messages`) |
+   | Credential kind | `Static API key` (coller le contenu de `<key-file>`) ou `Helper script` (script qui affiche la clé, ex. `cat <key-file>`) |
+   | Auth scheme | `bearer` |
+   | Model list | vide : la liste est lue sur la passerelle |
+
+3. **Apply Changes** : l'application redémarre dans ce mode.
+
+Points d'attention :
+
+- **`http://` en local n'est pas garanti.** La doc Anthropic ne précise pas si une URL locale en `http://` est acceptée
+  (la doc LiteLLM l'utilise, d'autres guides exigent `https://`). En cas de refus, placer un proxy HTTPS local
+  (ex. Caddy) devant LiteLLM.
+- **Seuls les modèles Claude** sont proposés ; GPT et Gemini sont filtrés par l'application.
+- Les onglets Chat, Cowork et Code passent par la passerelle ; les connecteurs intégrés (GitHub, Microsoft 365,
+  recherche web) restent exécutés par l'application.
+- Dans ce mode, on n'est plus connecté à claude.ai (ni historique ni projets). Pour revenir : choisir la connexion
+  Anthropic sur l'écran de connexion ; les données sont conservées (profil séparé dans
+  `~/Library/Application Support/Claude-3p`).
+- Vérifier que les requêtes arrivent : interface LiteLLM (`/ui` → *Logs*) ou requête de consommation de la section 3.
+
+Références : [Claude Desktop – Gateway](https://claude.com/docs/third-party/claude-desktop/gateway),
+[configuration dans l'app](https://claude.com/docs/third-party/claude-desktop/in-app-configuration.md),
+[LiteLLM – Connect Claude Desktop](https://docs.litellm.ai/docs/proxy/client_setup/claude_desktop).
+
+### 2.6 Autres clients
 
 - **Client compatible OpenAI** : base URL `http://127.0.0.1:4000/v1`, clé = contenu de `<key-file>`. Pour les modèles GPT,
   le client doit utiliser l'API Responses (voir 1.5).
