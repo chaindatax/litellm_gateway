@@ -121,7 +121,7 @@ model_info() {
 # json PYCODE [ARGS] - runs PYCODE with d = JSON from stdin; empty stdin (a failed API call) fails quietly
 json() { _py=$1; shift; python3 -c "import json,sys; r=sys.stdin.read(); r.strip() or sys.exit(1); d=json.loads(r); $_py" "$@"; }
 
-models_list() {  # prints "<id> <flags>" lines from MODELS_FILE
+models_list() {  # prints "<name>[=<copilot-id>] <flags>" lines from MODELS_FILE
   [ -f "$MODELS_FILE" ] || die "$MODELS_FILE not found"
   sed -e 's/#.*//' -e 's/[[:space:]]*$//' "$MODELS_FILE" | awk 'NF'
 }
@@ -201,13 +201,14 @@ do_connect() {
 do_models() {
   say "Models from $MODELS_FILE"
   existing=$(model_info | json 'print("\n".join(sorted({m["model_name"] for m in d["data"]})))')
-  models_list | while read -r id flags; do
+  models_list | while read -r entry flags; do
+    id=${entry%%=*}; target=${entry#*=}   # "name=copilot-id" declares an alias; plain "id" uses the id as name
     if printf '%s\n' "$existing" | grep -qxF "$id"; then ok "$id (already registered)"; continue; fi
     body=$(python3 -c '
 import json,sys
-p={"model":"github_copilot/"+sys.argv[1],"litellm_credential_name":sys.argv[2]}
+p={"model":"github_copilot/"+sys.argv[4],"litellm_credential_name":sys.argv[2]}
 if "drop_params" in sys.argv[3].split(): p["drop_params"]=True
-print(json.dumps({"model_name":sys.argv[1],"litellm_params":p}))' "$id" "$CREDENTIAL_NAME" "${flags:-}")
+print(json.dumps({"model_name":sys.argv[1],"litellm_params":p}))' "$id" "$CREDENTIAL_NAME" "${flags:-}" "$target")
     api POST /model/new "$body" >/dev/null && ok "$id added${flags:+ ($flags)}"
   done
 }
@@ -216,7 +217,8 @@ do_test() {
   say "Testing models (through $LITELLM_URL with the virtual key)"
   key_valid || die "no valid virtual key: run scripts/01-auth.sh first"
   KEY=$(cat "$KEY_FILE"); rc=0
-  models_list | { while read -r id flags; do
+  models_list | { while read -r entry flags; do
+    id=${entry%%=*}
     # chat/completions first, then the Responses API (GPT, Grok... are Responses-only on Copilot)
     body=$(python3 -c 'import json,sys;print(json.dumps({"model":sys.argv[1],"max_tokens":1000,"messages":[{"role":"user","content":"Reply with just: OK"}]}))' "$id")
     out=$(api POST /v1/chat/completions "$body" "$KEY" 2>/dev/null | json 'print((d["choices"][0]["message"]["content"] or "").strip())' 2>/dev/null) || out=""
@@ -279,7 +281,8 @@ for m in d["data"]:
     p=m["litellm_params"]; mod=p.get("model","")
     if not mod.startswith("github_copilot/") or m["model_name"] in seen: continue
     seen.add(m["model_name"])
-    print(mod.split("/",1)[1] + (" drop_params" if p.get("drop_params") else ""))'
+    cid=mod.split("/",1)[1]
+    print((cid if m["model_name"]==cid else m["model_name"]+"="+cid) + (" drop_params" if p.get("drop_params") else ""))'
   } > "$tmp"
   mv "$tmp" "$MODELS_FILE"
   ok "$(models_list | wc -l | tr -d ' ') models written"

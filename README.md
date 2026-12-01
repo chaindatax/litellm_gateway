@@ -96,7 +96,8 @@ passerelles tournent, précisez `LITELLM_DIR=<dossier>`.
 ./litellm-setup help         # étapes une par une : credential, key, connect, models, test
 ```
 
-Format de `models.conf` : une ligne par modèle, `<id-copilot> [drop_params]`. Le nom dans LiteLLM est l'id Copilot.
+Format de `models.conf` : une ligne par modèle, `<id-copilot> [drop_params]`. Le nom dans LiteLLM est l'id Copilot ;
+`<nom>=<id-copilot>` déclare un alias (ex. `claude-copilot=claude-sonnet-5.5`).
 La commande `available` s'appuie sur des fonctions internes de LiteLLM et peut cesser de marcher après une mise à jour.
 
 Contenu du dossier :
@@ -414,7 +415,8 @@ alias claude-copilot='claude --settings ~/.claude/litellm.settings.json'   # dan
   qui utilisent Haiku, vers les noms déclarés dans LiteLLM. Ils doivent tous figurer dans `models.conf` (donc avoir été
   déclarés par `./scripts/02-models.sh`) ; si la licence n'en propose pas un (`./litellm-setup available`), remplacez-le
   par un modèle Claude déclaré.
-- `claude-copilot` est un **alias de commande shell**, pas un nom de modèle : ne pas le passer à `--model`.
+- `claude-copilot` est le nom de l'alias shell, et aussi un modèle déclaré dans `models.conf` (alias de
+  `claude-sonnet-5.5`) : `--model claude-copilot` ou `/model claude-copilot` fonctionnent.
 - `apiKeyHelper` doit pointer vers le `KEY_FILE` de `litellm-setup.conf` (par défaut `$HOME/.config/litellm/copilot.key`).
   Avec `apiKeyHelper`, `ANTHROPIC_AUTH_TOKEN` reste vide : c'est normal, Claude Code envoie la sortie de la commande comme
   clé (`Authorization: Bearer` et `x-api-key`).
