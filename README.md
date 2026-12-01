@@ -409,28 +409,46 @@ claude --settings ~/.claude/litellm.settings.json --model opus   # Opus
 alias claude-copilot='claude --settings ~/.claude/litellm.settings.json'   # dans ~/.zshrc
 ```
 
-- `claude-copilot` est un **alias de commande shell**, pas un nom de modèle : ne pas le passer à `--model` ni le chercher
-  dans `models.conf`. Les modèles utilisés sont ceux des variables `ANTHROPIC_DEFAULT_*_MODEL`, qui doivent tous figurer
-  dans `models.conf` (et donc avoir été déclarés par `./scripts/02-models.sh`). Si la licence ne propose pas l'un d'eux
-  (`./litellm-setup available`), remplacez-le par un modèle Claude déclaré.
-- `apiKeyHelper` doit pointer vers le `KEY_FILE` de `litellm-setup.conf` (par défaut
-  `$HOME/.config/litellm/copilot.key`). Erreur « apiKeyHelper script is failing » : le fichier n'existe pas à ce chemin
-  ou `./scripts/01-auth.sh` n'a pas été lancé. Vérification : `cat "$HOME/.config/litellm/copilot.key" >/dev/null && echo ok`.
-- Avec `apiKeyHelper`, `ANTHROPIC_AUTH_TOKEN` reste vide : c'est normal, Claude Code envoie la sortie de la commande
-  comme clé (`Authorization: Bearer` et `x-api-key`).
+- Claude Code parle l'API Anthropic `/v1/messages`, que LiteLLM expose nativement. Seuls les modèles Claude sont utilisables.
+- Les variables `ANTHROPIC_DEFAULT_*_MODEL` traduisent les alias `opus`, `sonnet` et `haiku`, y compris pour les tâches de fond
+  qui utilisent Haiku, vers les noms déclarés dans LiteLLM. Ils doivent tous figurer dans `models.conf` (donc avoir été
+  déclarés par `./scripts/02-models.sh`) ; si la licence n'en propose pas un (`./litellm-setup available`), remplacez-le
+  par un modèle Claude déclaré.
+- `claude-copilot` est un **alias de commande shell**, pas un nom de modèle : ne pas le passer à `--model`.
+- `apiKeyHelper` doit pointer vers le `KEY_FILE` de `litellm-setup.conf` (par défaut `$HOME/.config/litellm/copilot.key`).
+  Avec `apiKeyHelper`, `ANTHROPIC_AUTH_TOKEN` reste vide : c'est normal, Claude Code envoie la sortie de la commande comme
+  clé (`Authorization: Bearer` et `x-api-key`).
+- `ANTHROPIC_BASE_URL` doit avoir le port de la passerelle : `4000` par défaut, sinon `LITELLM_PORT` dans le `.env` de
+  l'installation.
+- Au lancement, l'avertissement « claude.ai connectors are disabled… » est normal : l'authentification passe par la clé.
 
 **Variante sans `apiKeyHelper`** : retirez la ligne `apiKeyHelper` du fichier de réglages et passez la clé par
-`ANTHROPIC_AUTH_TOKEN` au lancement. Si le fichier de clé manque, l'erreur de `cat` s'affiche directement.
+`ANTHROPIC_AUTH_TOKEN` au lancement. Si le fichier de clé manque, l'erreur de `cat` s'affiche directement. Ne mettez pas
+la clé en clair dans le bloc `env` du fichier JSON, qui n'exécute pas `$(…)`.
 
 ```sh
 alias claude-copilot='ANTHROPIC_AUTH_TOKEN="$(cat "$HOME/.config/litellm/copilot.key")" claude --settings ~/.claude/litellm.settings.json'
 ```
 
-Ne mettez pas la clé en clair dans le bloc `env` du fichier JSON, qui n'exécute pas `$(…)`.
-- Claude Code parle l'API Anthropic `/v1/messages`, que LiteLLM expose nativement. Seuls les modèles Claude sont utilisables.
-- Les variables `ANTHROPIC_DEFAULT_*_MODEL` traduisent les alias `opus`, `sonnet` et `haiku`, y compris pour les tâches de fond
-  qui utilisent Haiku, vers les noms déclarés dans LiteLLM.
-- Au lancement, l'avertissement « claude.ai connectors are disabled… » est normal : l'authentification passe par la clé.
+**Si ça ne marche pas**, vérifier dans l'ordre (adapter le chemin de la clé et le port) :
+
+```sh
+KEY_FILE="$HOME/.config/litellm/copilot.key"
+cat "$KEY_FILE" >/dev/null && echo "1. clé lisible"                        # sinon : ./scripts/01-auth.sh
+curl -s http://127.0.0.1:4000/v1/messages -H "x-api-key: $(cat "$KEY_FILE")" -H 'content-type: application/json' \
+  -d '{"model":"claude-sonnet-5.5","max_tokens":20,"messages":[{"role":"user","content":"Reply OK"}]}'
+                                                                           # 2. doit contenir "OK"
+env | grep -E '^ANTHROPIC_(API_KEY|AUTH_TOKEN|BASE_URL)=' | cut -d= -f1    # 3. doit être vide
+python3 -m json.tool ~/.claude/litellm.settings.json >/dev/null && echo "4. réglages JSON valides"
+claude --settings ~/.claude/litellm.settings.json -p "Reply OK"            # 5. doit répondre OK
+```
+
+- Étape 2 en échec : le problème vient de la passerelle, pas de Claude Code (`./litellm-setup status`, section 3).
+- Étape 3 non vide : une variable `ANTHROPIC_API_KEY` ou `ANTHROPIC_AUTH_TOKEN` définie dans le shell (`~/.zshrc`…)
+  passe avant `apiKeyHelper` et envoie une autre clé à la passerelle. De même, `ANTHROPIC_BASE_URL` dans le shell
+  peut renvoyer vers une autre URL. Les retirer, ou lancer avec `env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN claude …`.
+- Étape 5 en échec alors que 2 marche : dans Claude Code, `/status` affiche la source de la clé, l'URL et l'erreur
+  exacte de `apiKeyHelper`.
 
 ### 2.4 GitHub Copilot CLI (`copilot` ≥ 1.0)
 
