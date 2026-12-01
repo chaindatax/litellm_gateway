@@ -53,7 +53,45 @@ $EDITOR litellm-setup.conf                # GHE_HOST, CREDENTIAL_NAME, KEY_FILE�
 # 4. Configurer les outils installés : section 2 (OpenCode, Codex, Claude Code, Copilot CLI).
 ```
 
-Autres commandes :
+### 0.1 Variante : installer LiteLLM avec le script officiel
+
+Sur un poste vierge, on peut aussi installer la passerelle avec le quickstart officiel de LiteLLM
+([doc](https://docs.litellm.ai/docs/proxy/docker_quick_start)). Il faut Docker, Podman ou Rancher Desktop, avec Compose v2.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/BerriAI/litellm/main/litellm/scripts/quickstart.sh | sh
+```
+
+Le script :
+
+- vérifie le moteur de conteneurs (docker, podman ou nerdctl, avec Compose v2) ;
+- demande le dossier d'installation, `~/litellm-gateway` (recommandé) ou `./litellm-gateway`. `LITELLM_DIR=<dossier>`
+  évite la question, et `--yes` accepte les choix par défaut (`curl -fsSL … | sh -s -- --yes`) ;
+- prend le port 4000, ou le premier port libre jusqu'à 4099. `LITELLM_PORT` impose un port ;
+- télécharge `docker-compose.quickstart.yml` et génère `.env` (droits 600) : `LITELLM_MASTER_KEY`, `LITELLM_SALT_KEY`,
+  `POSTGRES_PASSWORD`, port, écoute sur `127.0.0.1` ;
+- crée le lanceur `litellm-gateway` (lien dans `~/.local/bin` si ce dossier est dans le `PATH`) ;
+- démarre LiteLLM + Postgres, attend que la passerelle réponde, puis affiche l'URL de l'UI (`http://localhost:4000/ui`),
+  l'utilisateur `admin` et le mot de passe, qui est la master key.
+
+```sh
+litellm-gateway status|logs|open|stop|up|restart|update   # stop conserve modèles, clés et logs
+litellm-gateway uninstall                                 # ⚠️ supprime la base, les fichiers et .env
+```
+
+Pour poursuivre avec la configuration Copilot (étapes 2 à 4 ci-dessus), `litellm-setup` doit être lancé depuis le
+dossier qui contient `.env` et `docker-compose.quickstart.yml` :
+
+```sh
+cp litellm-setup models.conf litellm-setup.conf.example copilot-litellm ~/litellm-gateway/
+cd ~/litellm-gateway && cp litellm-setup.conf.example litellm-setup.conf && $EDITOR litellm-setup.conf
+./litellm-setup
+```
+
+Si le port n'est pas 4000, définissez `LITELLM_URL=http://127.0.0.1:<port>` dans `litellm-setup.conf`, et adaptez
+l'URL dans la configuration des outils (section 2). Les mêmes règles s'appliquent : ne régénérez jamais `LITELLM_SALT_KEY`.
+
+### 0.2 Commandes de `litellm-setup`
 
 ```sh
 ./litellm-setup status       # credential, connexion GitHub, clé, modèles déclarés
